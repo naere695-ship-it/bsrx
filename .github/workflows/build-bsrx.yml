@@ -35,20 +35,13 @@ jobs:
           mkdir -p build
           SDK="$(ls -d sdks/iPhoneOS*.sdk | sort -V | tail -n1)"
           echo "SDK=$SDK"
-          clang++ -target arm64-apple-ios14.0 \
-            -fuse-ld=lld \
-            -isysroot "$SDK" \
-            -dynamiclib \
-            -fobjc-arc \
-            -O2 \
-            -install_name @rpath/bsrx.dylib \
-            -framework Foundation \
-            -o build/bsrx.dylib \
-            src/bsrx_min.mm
+          clang++ -target arm64-apple-ios14.0             -fuse-ld=lld             -isysroot "$SDK"             -dynamiclib             -fobjc-arc             -O2             -install_name @rpath/laserx.framework/laserx             -Wl,-adhoc_codesign             -framework Foundation             -o build/bsrx.dylib             src/bsrx_min.mm
           echo "--- file ---"
           file build/bsrx.dylib
           echo "--- dependencies ---"
           llvm-objdump --macho --dylibs-used build/bsrx.dylib
+          echo "--- load commands (install_name / code signature) ---"
+          llvm-objdump --macho --private-headers build/bsrx.dylib | grep -E "cmd LC_ID_DYLIB|name @rpath|cmd LC_CODE_SIGNATURE|cmdsize" | head -n 20
           echo "--- sha256 ---"
           shasum -a 256 build/bsrx.dylib | tee build/bsrx.dylib.sha256
 
