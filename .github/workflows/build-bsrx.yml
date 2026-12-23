@@ -1,0 +1,62 @@
+name: BSRX Build
+
+# 手動実行のみ (push では走らない)
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "ビルド対象 (今は min のみ)"
+        required: true
+        default: min
+        type: choice
+        options:
+          - min
+
+jobs:
+  build-dylib:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build minimal bsrx.dylib
+        if: inputs.target == 'min'
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          xcrun --sdk iphoneos clang++ \
+            -arch arm64 \
+            -miphoneos-version-min=14.0 \
+            -dynamiclib \
+            -fobjc-arc \
+            -O2 \
+            -isysroot "$SDK" \
+            -install_name @rpath/bsrx.dylib \
+            -framework Foundation \
+            -o build/bsrx.dylib \
+            src/bsrx_min.mm
+          echo "--- file ---"
+          file build/bsrx.dylib
+          echo "--- linked libraries ---"
+          xcrun --sdk iphoneos otool -L build/bsrx.dylib
+          echo "--- sha256 ---"
+          shasum -a 256 build/bsrx.dylib | tee build/bsrx.dylib.sha256
+
+      - name: Upload dylib artifact
+        if: inputs.target == 'min'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bsrx-dylib
+          path: |
+            build/bsrx.dylib
+            build/bsrx.dylib.sha256
+          if-no-files-found: error
+          retention-days: 30
