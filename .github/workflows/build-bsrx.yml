@@ -5,48 +5,50 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "ビルド対象 (今は min のみ)"
+        description: "ビルド対象 (min / full)"
         required: true
         default: min
         type: choice
         options:
           - min
+          - full
 
 jobs:
   build-dylib:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Show toolchain
+      - name: Install cross toolchain (clang + ld64.lld + iPhoneOS SDK)
         run: |
           set -euo pipefail
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-path
-          xcrun --sdk iphoneos --show-sdk-version
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm
+          git clone --depth 1 https://github.com/theos/sdks.git sdks
+          ls sdks
 
       - name: Build minimal bsrx.dylib
         if: inputs.target == 'min'
         run: |
           set -euo pipefail
           mkdir -p build
-          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
-          xcrun --sdk iphoneos clang++ \
-            -arch arm64 \
-            -miphoneos-version-min=14.0 \
+          SDK="$(ls -d sdks/iPhoneOS*.sdk | sort -V | tail -n1)"
+          echo "SDK=$SDK"
+          clang++ -target arm64-apple-ios14.0 \
+            -fuse-ld=lld \
+            -isysroot "$SDK" \
             -dynamiclib \
             -fobjc-arc \
             -O2 \
-            -isysroot "$SDK" \
             -install_name @rpath/bsrx.dylib \
             -framework Foundation \
             -o build/bsrx.dylib \
             src/bsrx_min.mm
           echo "--- file ---"
           file build/bsrx.dylib
-          echo "--- linked libraries ---"
-          xcrun --sdk iphoneos otool -L build/bsrx.dylib
+          echo "--- dependencies ---"
+          llvm-objdump --macho --dylibs-used build/bsrx.dylib
           echo "--- sha256 ---"
           shasum -a 256 build/bsrx.dylib | tee build/bsrx.dylib.sha256
 
