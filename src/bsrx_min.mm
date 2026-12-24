@@ -21,7 +21,7 @@
 
 // Scid などが参照する文字列定数。CoreFoundation の kCFBundleVersionKey と同じく
 // 「NSString へのポインタ」として定義する (名前は REGeared laserx の export 名そのまま)。
-NSString * const kCFBundleVerzionKey = @"CFBundleVersion";
+extern "C" NSString * const kCFBundleVerzionKey = @"CFBundleVersion";
 
 // laser が起動時に +[AppAttestation check:] を呼ぶ。REGeared の laserx での挙動:
 //   - challenge の長さが 32 バイトでなければ nil を返す
